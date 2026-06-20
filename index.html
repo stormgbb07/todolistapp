@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="style2.css">
+    <link rel="stylesheet" href="style.css">
+    <title>stormgb</title>
+</head>
+<body>
+<div class="container">
+    <div id="banner" class="banner" style="display:none"></div>
+    <h1>Todo List</h1>
+
+    <div class="daily-note">
+        <label for="dailyNote">📝 Ghi chú hôm nay</label>
+        <textarea id="dailyNote" placeholder="Nhập ghi chú..."></textarea>
+    </div>
+
+    <div class = "input-area">
+        <input type="text" id="inputTitle" placeholder="Nhập tên công việc">
+        <select id="inputPriority">
+            <option value="HIGH">Cao</option>
+            <option value="MEDIUM">Trung bình</option>
+            <option value="LOW">Thấp</option>
+        </select>
+        <input type="date" id="inputDeadline">
+        <button onclick="addTask()">Thêm</button>    
+    </div>
+
+    <div class="filter-area">
+        <button class="btn-filter" onclick="locTheo('ALL')">Tất cả</button>
+        <button class="btn-filter" onclick="locTheo('HIGH')">Cao</button>
+        <button class="btn-filter" onclick="locTheo('MEDIUM')">Trung bình</button>
+        <button class="btn-filter" onclick="locTheo('LOW')">Thấp</button>
+    </div>
+    <div class="chat-box">
+        <div class="chat-header">🤖 Trợ lý AI</div>
+        <div id="chatMessages" class="chat-messages"></div>
+        <div class="chat-input-area">
+            <input type="text" id="chatInput" placeholder="Hỏi gì đó..." onkeypress="if(event.key==='Enter') guiTinNhan()">
+            <button onclick="guiTinNhan()">Gửi</button>
+        </div>
+    </div>
+
+    <ul id="taskList"></ul>
+    <button class="btn-xoa-done" onclick="xoaHoanThanh()">🗑 Xoá task đã hoàn thành</button>
+</div>
+    <script>
+        let tasks = [];
+        let filter = "ALL";
+
+        function addTask() {
+            let title = document.getElementById('inputTitle').value;
+            let priority = document.getElementById('inputPriority').value;
+            let dueDate = document.getElementById('inputDeadline').value;
+            if (title === "") {
+                alert("Vui lòng nhập tên công việc!");
+                return;
+            }
+            let task = {
+                id: Date.now(),
+                title: title,
+                priority: priority,
+                isCompleted: false,
+                dueDate: dueDate
+            };
+            tasks.push(task);
+            document.getElementById('inputTitle').value = "";
+            document.getElementById('inputDeadline').value = "";
+            luuData();
+            output();
+        }
+
+        function complete(id) {
+            for (let task of tasks) {
+                if (task.id === id) {
+                    task.isCompleted = !task.isCompleted;
+                    break;
+                }
+            }
+            luuData();
+            output();
+        }
+
+        function deleteTask(id) {
+            tasks = tasks.filter(task => task.id !== id);
+            luuData();
+            output();
+        }
+
+        function output() {
+            sapXep();
+            let ul = document.getElementById('taskList');
+            kiemTraBanner();
+            ul.innerHTML = "";
+
+            let danhsachHienThi = tasks;
+            if (filter !== "ALL") danhsachHienThi = tasks.filter(task => task.priority === filter);
+
+            for (let task of danhsachHienThi) {
+                let li = document.createElement('li');
+                if (task.isCompleted) li.classList.add("done");
+                if (isQuaHan(task)) li.classList.add("qua-han");
+
+                let dueDateText = task.dueDate ? ` (📅 ${task.dueDate})` : "";
+                let remainingText  = tinhThoiGianConLai(task);
+
+                li.innerHTML = `
+                    <span class="priority-badge ${task.priority}">${task.priority}</span>
+                    <div class="task-info">
+                        <span class="task-title">${task.title}</span>
+                        <span class="task-meta">${dueDateText} ${remainingText}</span>
+                        <input type="text" class="task-note" placeholder="+ ghi chú..." 
+                        value="${task.note || ''}" 
+                        onchange="suaNote(${task.id}, this.value)">
+                    </div> 
+                    <button class="btn-done" onclick="complete(${task.id})">✔</button>
+                    <button class="btn-xoa" onclick="deleteTask(${task.id})">✕</button>
+                `;
+                ul.appendChild(li);
+            }
+        }
+        function luuData(){
+            localStorage.setItem("tasks", JSON.stringify(tasks));
+        }
+        function docData(){
+            let data = localStorage.getItem("tasks");
+            if(data !== null){
+                tasks = JSON.parse(data);
+                output();
+            }
+        }
+        function xoaHoanThanh(){
+            tasks = tasks.filter(task => !task.isCompleted);
+            luuData();
+            output();
+        }
+        function sapXep(){
+            let thuTu = {"HIGH": 1, "MEDIUM": 2, "LOW": 3};
+            tasks.sort((a, b) => thuTu[a.priority] - thuTu[b.priority]);
+        }
+        function locTheo(){
+            filter = priopity;
+            output();
+        }
+        function isQuaHan(task){
+            if(!task.dueDate || task.isCompleted) return false;
+            let homnay = new Date().toISOString().split('T')[0];
+            return task.dueDate < homnay;
+        }
+        function tinhThoiGianConLai(task){
+            if(!task.dueDate) return "";
+            let homnay = new Date();
+            let han = new Date(task.dueDate);
+
+            let diffTime = han - homnay;
+            let soNgay = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+            if(task.isCompleted) return "";
+            if(soNgay < 0) return "❌ Quá hạn " + Math.abs(soNgay) + " ngày";
+            if(soNgay === 0) return "⚠ Hạn hôm nay";
+            if(soNgay === 1) return "⚠ Còn 1 ngày";
+            return "⏳ Còn " + soNgay + " ngày";
+        }
+        function suaNote(id, noiDung){
+            for(let task of tasks){
+                if(task.id === id){
+                    task.note = noiDung;
+                    break;
+                }
+            }
+            luuData();
+        }
+        function layNgayHomNay(){
+            return new Date().toISOString().split('T')[0];
+        }
+        function luuDailyNote(){
+            let homnay = layNgayHomNay();
+            let noidung = document.getElementById('dailyNote').value;
+
+            let tatCaNote = JSON.parse(localStorage.getItem("dailyNotes") || "{}");
+            tatCaNote[homnay] = noidung;
+            localStorage.setItem("dailyNotes", JSON.stringify(tatCaNote));
+        }
+        function docDailyNote(){
+            let homnay = layNgayHomNay();
+            let tatCaNote = JSON.parse(localStorage.getItem("dailyNotes") || "{}");
+            if(tatCaNote[homnay]){
+                document.getElementById('dailyNote').value = tatCaNote[homnay];
+            }
+        }
+        function kiemTraBanner(){
+            let dsHighChuaXong = tasks.filter(task => task.priority === "HIGH" && !task.isCompleted);
+            let banner = document.getElementById('banner');
+
+            if(dsHighChuaXong.length === 0){
+                banner.style.display = "none";
+                return;
+            }
+            banner.style.display = "block"; 
+            banner.innerHTML = `🔥 Bạn có ${dsHighChuaXong.length} task ưu tiên cao chưa hoàn thành!`;
+        }
+        async function guiTinNhan() {
+            let input = document.getElementById('chatInput');
+            let noiDung = input.value.trim();
+
+            if (noiDung === "") return;
+
+            hienThiTinNhan(noiDung, "user");
+            input.value = "";
+
+            hienThiTinNhan("Đang suy nghĩ...", "bot-loading");
+
+            try {
+                let response = await fetch("http://localhost:8080/api/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ message: noiDung })
+                });
+
+                let traLoi = await response.text();
+
+                xoaTinNhanLoading();
+                hienThiTinNhan(traLoi, "bot");
+
+            } catch (error) {
+                xoaTinNhanLoading();
+                hienThiTinNhan("Lỗi: không kết nối được server. Bạn đã chạy server Java chưa?", "bot");
+            }
+        }
+
+        function hienThiTinNhan(noiDung, loai) {
+            let box = document.getElementById('chatMessages');
+            let div = document.createElement('div');
+            div.className = "chat-msg " + loai;
+            div.textContent = noiDung;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function xoaTinNhanLoading() {
+            let loading = document.querySelector('.bot-loading');
+            if (loading) loading.remove();
+        }
+        docData();
+        docDailyNote();
+    </script>
+</body>
+</html>
